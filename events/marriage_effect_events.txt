@@ -1,0 +1,644 @@
+﻿####################
+# MARRIAGE EFFECT EVENTS
+####################
+# All Events Auto Complete
+####################
+
+namespace = marriage_effect
+
+#MOTHER - Bastard secret is removed if you marry the right person
+marriage_effect.0001 = {
+	hidden = yes
+	title = marriage_effect.0001.t  # You can keep the title if you want it associated with the event
+
+	trigger = {
+		is_female = yes
+		OR = {
+			AND = {
+				OR = {
+					has_character_flag = unmarried_bastard_pregnancy
+					has_character_flag = bastard_pregnancy
+				}
+				pregnancy_real_father = { this = scope:spouse }
+			}
+			any_secret = {
+				secret_type = secret_unmarried_illegitimate_child
+				secret_target = {
+					exists = real_father
+					real_father = {
+						any_spouse = { this = ROOT }
+						this = scope:spouse
+					}
+				}
+			}
+		}
+	}
+
+	immediate = {
+		play_music_cue_once = { TRACK = mx_cue_marriage }
+
+		# Cleans illegitimate children's secrets
+		every_secret = {
+			limit = {
+				OR = {
+					AND = {
+						exists = secret_target
+						secret_target = { has_character_flag = clear_bastard_secret }
+					}
+					ROOT = {
+						is_pregnant = yes
+						pregnancy_real_father = {
+							this = scope:new_spouse
+						}
+					}
+				}
+			}
+			remove_secret = yes
+		}
+
+		# Cleans illegitimate children's flags
+		every_child = {
+			remove_character_flag = clear_bastard_secret
+		}
+
+		# Automatically sets the child's father depending on traits
+		if = {
+			limit = { scope:new_spouse = { has_trait = kind } }
+			# The new spouse is considered a good father
+			add_opinion = { target = scope:new_spouse; modifier = kind_father; opinion = 20 }
+		}
+		else_if = {
+			limit = { scope:new_spouse = { has_trait = cruel } }
+			# The new spouse is not seen as a good father
+			add_opinion = { target = scope:new_spouse; modifier = cruel_father; opinion = -20 }
+		}
+	}
+}
+
+
+
+
+# FATHER - notification event if you marry the mother and knows the secret
+marriage_effect.0002 = {
+	hidden = yes
+	title = marriage_effect.0001.t  # Using the title from another event
+
+	trigger = {
+		is_male = yes  # Trigger only for male characters
+		any_spouse = {
+			this = scope:real_mother  # Must have married the real mother
+		}
+	}
+
+	immediate = {
+		play_music_cue_once = { TRACK = mx_cue_marriage }  # Play marriage music
+
+		# Marks all the children whose corresponding secret should be cleared
+		scope:new_spouse = {
+			every_secret = {
+				limit = {
+					secret_type = secret_unmarried_illegitimate_child  # Check for illegitimate child secrets
+					secret_target = {
+						real_father = { this = scope:new_spouse }  # The new spouse is the real father
+						mother = { this = scope:real_mother }  # The mother must be the real mother
+					}
+				}
+				secret_target = {
+					add_character_flag = saved_child  # Flag the child as saved
+					save_scope_as = illegitimate_child  # Save for portrait and description
+				}
+			}
+		}
+
+		# Randomly saves a second illegitimate child if they exist
+		random_child = {
+			limit = {
+				has_character_flag = saved_child  # Only if there is a saved child
+				NOT = { this = scope:illegitimate_child }  # Ensure it's not the same child
+			}
+			save_scope_as = illegitimate_child_2  # Save this child as a target
+		}
+
+		# Check if the real mother is pregnant
+		if = {
+			limit = {
+				scope:real_mother = { is_pregnant = yes }  # Ensure the real mother is pregnant
+			}
+			name = {
+				trigger = {
+					scope:real_mother = {
+						is_pregnant = yes
+						pregnancy_real_father = { this = scope:new_spouse }  # Check if new spouse is the father
+						NOR = {
+							has_character_flag = pregnancy_real_father_knows  # Not already known
+							has_character_flag = pregnancy_real_father_of_bastard_is_known_flag  # Not already known
+						}
+					}
+				}
+				text = marriage_effect.0001.a_not_knowing  # Use appropriate text if they don't know
+			}
+			name = {
+				trigger = { always = yes }  # Fallback text for all cases
+				text = marriage_effect.0001.a  # Use standard text if they know
+			}
+
+			# To block other events on the subject
+			scope:real_mother = {
+				add_character_flag = {
+					flag = pregnancy_real_father_knows  # Mark as knowing
+					months = 9  # Duration for the flag
+				}
+			}
+
+			stress_impact = {
+				base = medium_stress_loss  # Impact on stress level
+			}
+		}
+	}
+}
+
+#Notification event for every other secret knower
+marriage_effect.0003 = {
+	hidden = yes
+	title = marriage_effect.0001.t
+
+	immediate = { play_music_cue_once = { TRACK = mx_cue_marriage } 
+		name = marriage_effect.0001.a
+	}
+}
+
+# MOTHER - Bastard secret is removed if you become the concubine of the right person
+marriage_effect.0011 = {
+	hidden = yes
+	title = marriage_effect.0001.t  # Set the title from another event
+
+	trigger = {
+		is_female = yes
+		OR = {
+			AND = {
+				OR = {
+					has_character_flag = unmarried_bastard_pregnancy
+					has_character_flag = bastard_pregnancy
+				}
+				pregnancy_real_father = { this = scope:consort }
+			}
+			any_secret = {
+				secret_type = secret_unmarried_illegitimate_child
+				secret_target = {
+					exists = real_father
+					real_father = {
+						any_consort = { this = ROOT }
+						this = scope:consort  # Ensure it is the new partner
+					}
+				}
+			}
+		}
+	}
+
+	immediate = {
+		play_music_cue_once = { TRACK = mx_cue_marriage }  # Play marriage music immediately
+		save_scope_as = real_mother  # Save the real mother scope
+
+		if = {
+			limit = {
+				any_secret = {
+					secret_type = secret_unmarried_illegitimate_child
+					secret_target = {
+						real_father = {
+							any_spouse = { this = ROOT }
+							this = scope:consort  # Ensure it is the new partner
+						}
+					}
+				}
+			}
+
+			random_secret = {
+				limit = {
+					secret_type = secret_unmarried_illegitimate_child
+					secret_target = {
+						real_father = {
+							any_spouse = { this = ROOT }
+							this = scope:consort  # Ensure it is the new partner
+						}
+					}
+				}
+				secret_target = {
+					real_father = {
+						save_scope_as = new_spouse
+					}
+				}
+			}
+		}
+		else = {
+			pregnancy_real_father = { save_scope_as = new_spouse }
+			remove_variable = dead_spouse  # Ensure the new spouse is set as father
+		}
+
+		if = {
+			limit = {
+				exists = var:dead_spouse
+			}
+			var:dead_spouse = {
+				save_scope_as = dead_father
+			}
+		}
+
+		# Marks all the children whose corresponding secret should be cleared
+		every_secret = {
+			limit = {
+				secret_type = secret_unmarried_illegitimate_child
+				secret_target = { real_father = { this = scope:new_spouse } }
+			}
+			secret_target = {
+				add_character_flag = clear_bastard_secret
+				save_scope_as = illegitimate_child  # Save for portrait and description
+				hidden_effect = {
+					if = {
+						limit = {
+							root = { exists = scope:dead_father }
+						}
+						set_father = scope:dead_father
+					}
+					else = {
+						set_father = scope:new_spouse
+					}
+				}
+			}
+		}
+
+		random_child = {  # If there is another child, save it as an event target
+			limit = {
+				has_character_flag = clear_bastard_secret
+				NOT = { this = scope:illegitimate_child }
+			}
+			save_scope_as = illegitimate_child_2
+			hidden_effect = {
+				if = {
+					limit = {
+						root = { exists = scope:dead_father }
+					}
+					set_father = scope:dead_father
+				}
+				else_if = {
+					limit = {
+						root = {
+							NOT = {
+								exists = scope:dead_father
+							}
+						}
+					}
+					set_father = scope:new_spouse
+				}
+			}
+		}
+
+		if = {  # Trigger an event for the real_father if he is a secret_knower
+			limit = {
+				OR = {
+					any_secret = {
+						secret_type = secret_unmarried_illegitimate_child
+						secret_target = {
+							real_father = { this = scope:new_spouse }
+						}
+						any_secret_knower = {
+							this = scope:new_spouse
+						}
+					}
+					has_character_flag = unmarried_bastard_pregnancy
+					has_character_flag = bastard_pregnancy
+				}
+			}
+			scope:new_spouse = {
+				trigger_event = marriage_effect.0012
+			}
+		}
+
+		# To inform all secret knowers
+		random_secret = {
+			limit = {
+				secret_type = secret_unmarried_illegitimate_child
+				secret_target = {
+					real_father = { this = scope:new_spouse }
+				}
+			}
+			every_secret_knower = {
+				limit = {
+					NOR = {
+						this = scope:new_spouse
+						this = root
+					}
+				}
+				trigger_event = marriage_effect.0013
+			}
+		}
+
+		# If it's a pregnancy then unmark it as a bastard pregnancy
+		if = {
+			limit = {
+				has_character_flag = unmarried_bastard_pregnancy
+			}
+			remove_character_flag = unmarried_bastard_pregnancy
+		}
+		if = {
+			limit = {
+				has_character_flag = bastard_pregnancy
+			}
+			remove_character_flag = bastard_pregnancy
+		}
+		
+		# Option logic for automatic execution
+		if = {
+			limit = {
+				has_character_flag = honorable  # Replace "honorable" with the desired trait
+			}
+			# If the character is "honorable", apply stress impact and remove secrets/flags
+			stress_impact = {
+				base = medium_stress_loss
+			}
+
+			every_secret = {
+				limit = {
+					exists = secret_target
+					OR = {
+						secret_target = { has_character_flag = clear_bastard_secret }
+						ROOT = {
+							is_pregnant = yes
+							pregnancy_real_father = {
+								this = scope:new_spouse
+							}
+						}
+					}
+				}
+				remove_secret = yes
+			}
+			every_child = {
+				remove_character_flag = clear_bastard_secret
+			}
+		}
+		else = {
+			# If the character does not have the honorable trait, apply alternative actions
+			# For example, apply a different stress impact or keep secrets
+			stress_impact = {
+				base = low_stress_loss  # Change to a different impact if they are not "honorable"
+			}
+		}
+	}
+}
+
+
+#FATHER - Concubine - notification event if you marry the mother and knows the secret
+marriage_effect.0012 = {
+	hidden = yes
+	title = marriage_effect.0001.t
+	
+	trigger = {
+		is_male = yes
+		any_consort = {
+			this = scope:real_mother
+		}
+	}
+
+	immediate = {
+		play_music_cue_once = { TRACK = mx_cue_marriage }
+		
+		# Marks all the children whose corresponding secret should be cleared
+		scope:new_spouse = {
+			every_secret = {
+				limit = {
+					secret_type = secret_unmarried_illegitimate_child
+					secret_target = {
+						real_father = { this = scope:new_spouse }
+						mother = { this = scope:real_mother }
+					}
+				}
+				secret_target = {
+					add_character_flag = saved_child
+					save_scope_as = illegitimate_child # Save for portrait and description
+				}
+			}
+		}
+
+		random_child = { # If there is another child, save it as an event target
+			limit = {
+				has_character_flag = saved_child
+				NOT = { this = scope:illegitimate_child }
+			}
+			save_scope_as = illegitimate_child_2
+		}
+
+		if = {
+			# If the real mother is pregnant and the new spouse is the father
+			name = {
+				trigger = {
+					scope:real_mother = {
+						is_pregnant = yes
+						pregnancy_real_father = {
+							this = scope:new_spouse
+						}
+						NOR = { 
+							has_character_flag = pregnancy_real_father_knows
+							has_character_flag = pregnancy_real_father_of_bastard_is_known_flag
+						}
+					}
+				}
+				text = marriage_effect.0001.a_not_knowing
+			}
+			name = {
+				trigger = { always = yes }
+				text = marriage_effect.0001.a
+			}
+
+			# To block other events on the subject
+			scope:real_mother = {
+				add_character_flag = {
+					flag = pregnancy_real_father_knows
+					months = 9
+				}
+			}
+
+			# Apply stress impact
+			stress_impact = {
+				base = medium_stress_loss
+			}
+		}
+	}
+}
+
+
+#Concubine - Notification event for every other secret knower (basically a copy of marriage_effect.0003)
+marriage_effect.0013 = {
+	hidden = yes
+	title = marriage_effect.0001.t
+
+	immediate = { play_music_cue_once = { TRACK = mx_cue_marriage } 
+		name = marriage_effect.0001.a
+	}
+}
+
+
+
+# If you marry your lover - root
+marriage_effect.1001 = {
+	hidden = yes
+	title = marriage_effect.1001.t
+
+	trigger = {
+		any_relation = {
+			type = lover
+			this = scope:spouse  # Check if the spouse is also a lover
+		}
+		# Avoid regular wedding events popping up outside the wedding activity
+		OR = {
+			NOT = { exists = involved_activity }
+			involved_activity = {
+				NOT = { has_activity_type = activity_wedding }
+			}
+		}
+	}
+
+	immediate = {
+		play_music_cue_once = { TRACK = mx_cue_marriage }
+		
+		# If the marriage was set via event, configure scopes for the description correctly.
+		if = {
+			limit = {
+				NOT = { exists = scope:spouse }
+			}
+			random_relation = {
+				type = lover
+				limit = { is_spouse_of = root }
+				save_scope_as = spouse  # Save the new spouse scope
+			}
+		}
+	
+		# Check if a spouse is determined and trigger the next event
+		if = {
+			limit = {
+				exists = scope:spouse  # Ensure that a spouse is set
+			}
+			scope:spouse = {
+				trigger_event = marriage_effect.1002  # Trigger the next event for the spouse
+			}
+		}
+	}
+}
+
+
+#If you marry your lover - spouse
+marriage_effect.1002 = {
+	hidden = yes
+	title = marriage_effect.1001.t
+	
+	immediate = { play_music_cue_once = { TRACK = mx_cue_marriage } 
+		name = marriage_effect.1002.a
+	}
+}
+
+# Monogamous wedding event
+marriage_effect.2001 = {
+	hidden = yes
+	title = marriage_effect.2001.t
+
+	trigger = {
+		# Only rulers are important enough for people to care about their marriage.
+		is_ruler = yes
+
+		# Is not a LAAMP
+		is_landed_or_landless_administrative = yes
+
+		# Only monogamous faiths care enough about a single marriage for the event.
+		faith = {
+			has_doctrine_parameter = marriage_event
+		}
+
+		# Only a character's first spouse counts.
+		NOT ={
+			any_spouse = {
+				even_if_dead = yes
+				NOT = { this = scope:spouse }
+			}
+		}
+
+		# Spouse also needs to be alive
+		scope:spouse = {
+			is_alive = yes
+		}
+
+		# If a family was previously generated for us, don't fire the marriage event (we were presumably married before the game started).
+		# This flag is also used for divorce cases
+		NOT = { has_character_flag = ignore_marriage_event }
+
+		# We don't want regular events concerning weddings to popup outside the wedding activity
+		OR = {
+			NOT = { exists = involved_activity }
+			involved_activity = {
+				NOT = { has_activity_type = activity_wedding }
+			}
+		}
+	}
+
+	immediate = {
+		play_music_cue_once = { TRACK = mx_cue_marriage }
+
+		# Guarda el alcance de la nueva pareja
+		scope:spouse = {
+			save_scope_as = new_spouse
+		}
+
+		# Comprobar si el atributo de gestión es mayor que el de diplomacia
+		if = {
+			limit = {
+				scope:new_spouse = {
+					management > diplomacy  # Comprueba si gestión es mayor que diplomacia
+				}
+			}
+			# Añade oro si la condición se cumple
+			add_gold = major_gold_value
+		}
+
+		# Comprobar si el atributo de diplomacia es mayor que el de gestión
+		if = {
+			limit = {
+				scope:new_spouse = {
+					diplomacy > management  # Comprueba si diplomacia es mayor que gestión
+				}
+			}
+			# Añade prestigio si la condición se cumple
+			add_prestige = major_prestige_value
+		}
+	}
+}
+
+#Your spouse that you loved divorced you
+marriage_effect.3001 = {
+	hidden = yes
+	
+	trigger = {
+		opinion = {
+			target = scope:spouse_2
+			value >= 30
+		}
+		OR = {
+			has_relation_lover = scope:spouse_2
+			has_opinion_modifier = {
+				modifier = love_opinion
+				target = scope:spouse_2
+			}
+			opinion = {
+				target = scope:spouse_2
+				value >= 60
+			}
+		}
+	}
+
+	immediate = {
+		add_character_flag = {
+			flag = make_suicide_available
+			years = 10
+		}
+		set_variable = {
+				name = messy_divorce
+				value = yes
+		}
+	}
+}
